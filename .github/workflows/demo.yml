@@ -1,0 +1,13 @@
+# Demo: the published action exactly as a new user would add it.
+name: crypto scan (demo)
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Tech-Blend-Consulting/corelink-crypto-scan@6db71e57158f666ed3cf7ed129c246452688bc14 # v1.0.0
+        with:
+          cbom-file: crypto-cbom.json
