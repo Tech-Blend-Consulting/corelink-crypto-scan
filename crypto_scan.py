@@ -128,11 +128,17 @@ COMPILED = [(r, s, a, k, p, re.compile(rx), m) for (r, s, a, k, p, rx, m) in RUL
 
 RSA_SIZE = re.compile(r"(?:key_size\s*=\s*|rsa\.GenerateKey\([^,]+,\s*|RSA\.generate\(\s*|modulusLength\s*:\s*|"
                       r"\.initialize\(\s*|RSA\.Create\(\s*|new\s+RSACryptoServiceProvider\(\s*|PKey::RSA\.(?:new|generate)\(\s*)(\d{3,5})\b")
-SECRET_WORD = re.compile(r"(?i)(token|secret|password|passwd|api[_-]?key|session[_-]?id|nonce|salt|otp|reset[_-]?code)")
+SECRET_WORD = re.compile(r"(?i)(password|passwd|secret|api[_-]?key|private[_-]?key|salt|\botp\b|csrf|"
+                         r"(reset|access|auth|refresh|session|bearer|api|invite|verification|csrf)[_-]?token|"
+                         r"\btoken\s*[:=])")
+BARE_TOKEN = re.compile(r"(?i)(\btoken\s*[:=]|\bsalt\b)")
+STRONG_SECRET = re.compile(r"(?i)(gen\w*secret|secret\w*\s*[:=(]|password\w*\s*[:=(]|api[_-]?key\w*\s*[:=(])")
+NOT_SECRET = re.compile(r"(?i)(tokens\b|token_?ids?|tokenizer|num_tokens|max_tokens|storybook|mock|fake|dummy)")
 INSECURE_RAND = re.compile(r"(\brandom\.(random|randint|choice|choices|getrandbits|randrange)\(|\bMath\.random\(\)|"
                            r"\brand\.(Intn|Int63|Int31n|Float64|Perm)\(|\bnew\s+Random\(\)|\bmt_rand\(|\bRandom\.Next\()")
 GO_MATH_RAND_READ = re.compile(r"\brand\.Read\(")
 SUPPRESS = re.compile(r"(corelink-crypto:allow|\bnosec\b|nolint:[^\n]*gosec|NOSONAR)")
+LOCAL = re.compile(r"(?i)(localhost|127\.0\.0\.1|\[::1\]|loopback)")
 COMMENT = re.compile(r"^\s*(#|//|\*|/\*|--|<!--)")
 
 FULL_NAMES = {"DES": "DES / 3DES", "RC4": "RC4", "Blowfish": "Blowfish"}
@@ -174,6 +180,8 @@ def scan_source(path, text):
                 if rule == "weak-hash" and re.search(r"(?i)hmac", line):
                     continue  # HMAC-MD5 / HMAC-SHA1 are not broken by collisions
                 seen.add((rule, alg))
+                if rule == "verification-disabled" and LOCAL.search(" ".join(lines[max(0, i - 3):i + 2])):
+                    sev = "medium"  # loopback traffic: worth a look, not a blocker
                 findings.append(Finding(path, i + 1, rule, sev, msg, alg, kind, {"primitive": prim}))
         m = RSA_SIZE.search(line)
         if m and "rsa" in (line.lower() + " " + " ".join(lines[max(0, i - 3):i]).lower()):
@@ -183,9 +191,12 @@ def scan_source(path, text):
                                         f"RSA key of {bits} bits is too short. Use at least 3072 bits, "
                                         "and plan for post-quantum replacement.", f"RSA-{bits}", "weak", {"primitive": "pke"}))
         if INSECURE_RAND.search(line) or (go_math_rand and GO_MATH_RAND_READ.search(line)):
-            window = " ".join(lines[max(0, i - 1):i + 2])
-            if SECRET_WORD.search(window):
-                findings.append(Finding(path, i + 1, "insecure-random", "high",
+            context = " ".join(lines[max(0, i - 3):i + 1])
+            if (SECRET_WORD.search(line) or STRONG_SECRET.search(context)) and not NOT_SECRET.search(context):
+                bare = BARE_TOKEN.search(line) and not STRONG_SECRET.search(context) and not re.search(
+                    r"(?i)(password|passwd|secret|api[_-]?key|private[_-]?key|csrf|\botp\b|"
+                    r"(reset|access|auth|refresh|session|bearer|api|invite|verification)[_-]?token)", line)
+                findings.append(Finding(path, i + 1, "insecure-random", "medium" if bare else "high",
                                         "A non-cryptographic random generator appears to make a token, key or password. "
                                         "Use secrets / crypto.randomBytes / crypto/rand / SecureRandom.",
                                         "non-CSPRNG", "weak", {"primitive": "drbg"}))

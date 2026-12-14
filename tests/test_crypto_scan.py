@@ -115,6 +115,32 @@ class Hmac(unittest.TestCase):
         self.assertEqual(rules(cs.scan_source("w.go", "mac := hmac.New(sha1.New, secret)\n"), 1), [])
 
 
+class RandomNoise(unittest.TestCase):
+    def test_llm_tokens_and_ui_ids_not_flagged(self):
+        src = "\n".join([
+            "user_tokens = list(np.random.randint(500, 1000, size=20))",
+            "const nonce = String(Math.random());",
+            "id: `secret-${Math.random().toString(36).slice(2, 8)}`, // storybook",
+            "max_tokens = random.randint(10, 100)",
+        ])
+        self.assertEqual(rules(cs.scan_source("a.ts", src), 1), [])
+
+    def test_bare_token_is_a_warning(self):
+        f = cs.scan_source("a.js", "const token = Math.random().toString(36).slice(2);")
+        self.assertEqual([(x.rule, x.severity) for x in f], [("insecure-random", "medium")])
+
+    def test_api_key_from_math_random_flagged(self):
+        src = "const apiKey = Array.from({length: 32}, () => Math.random().toString(36)[2]).join('');"
+        self.assertEqual(rules(cs.scan_source("a.js", src), 1), [("insecure-random", 1)])
+
+
+class Loopback(unittest.TestCase):
+    def test_loopback_verify_off_is_a_warning(self):
+        src = "# plain HTTP to loopback\nclient = httpx.Client(base_url='http://127.0.0.1:8080', verify=False)\n"
+        f = cs.scan_source("a.py", src)
+        self.assertEqual([(x.rule, x.severity) for x in f], [("verification-disabled", "medium")])
+
+
 class GoRandom(unittest.TestCase):
     def test_crypto_rand_read_is_fine(self):
         src = 'import "crypto/rand"\n\nfunc t() { token := make([]byte, 32); rand.Read(token) }\n'
