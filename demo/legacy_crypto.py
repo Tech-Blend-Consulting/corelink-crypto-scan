@@ -1,20 +1,21 @@
-# DEMO ONLY: deliberately weak crypto for the scanner to catch. Fake data.
-import random
-import requests
-from Crypto.Cipher import DES
+# DEMO ONLY: the same functions, fixed. Fake data.
+import os
+import secrets
 
-KEY = b"8bytekey"
+import requests
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+KEY = AESGCM.generate_key(bit_length=256)
 
 
 def encrypt_card_reference(ref: bytes) -> bytes:
-    cipher = DES.new(KEY, DES.MODE_ECB)
-    return cipher.encrypt(ref.ljust(16, b" "))
+    nonce = os.urandom(12)
+    return nonce + AESGCM(KEY).encrypt(nonce, ref, None)
 
 
 def new_reset_token() -> str:
-    reset_token = "".join(random.choice("abcdef0123456789") for _ in range(32))
-    return reset_token
+    return secrets.token_hex(16)
 
 
 def call_partner(url: str) -> dict:
-    return requests.get(url, verify=False, timeout=5).json()
+    return requests.get(url, timeout=5).json()
