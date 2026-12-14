@@ -1,0 +1,4 @@
+# Path globs the scan skips. The test fixtures are deliberately weak,
+# and the scanner names every algorithm it looks for.
+tests/*
+crypto_scan.py

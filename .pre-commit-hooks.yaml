@@ -1,0 +1,7 @@
+- id: corelink-crypto-scan
+  name: CoreLink crypto scan
+  description: Block commits that add broken or weak cryptography.
+  entry: crypto_scan.py
+  language: script
+  files: '\.(py|go|js|mjs|cjs|ts|tsx|jsx|java|kt|cs|rb|php|rs|swift|scala|pem|crt|cer|cert)$'
+  stages: [pre-commit]

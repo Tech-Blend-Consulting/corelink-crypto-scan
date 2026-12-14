@@ -1,0 +1,55 @@
+name: 'CoreLink crypto scan'
+description: 'Finds weak crypto (DES, ECB, MD5, TLS 1.0, short RSA) and lists quantum-vulnerable RSA/ECC for post-quantum plans.'
+author: 'Tech Blend Consulting'
+
+branding:
+  icon: 'lock'
+  color: 'gray-dark'
+
+inputs:
+  fail-on:
+    description: 'Lowest severity that fails the check: critical, high, medium or none. Quantum-vulnerable uses never fail it.'
+    required: false
+    default: 'high'
+  cbom-file:
+    description: 'If set, write a CycloneDX 1.6 cryptography bill of materials (CBOM) to this path.'
+    required: false
+    default: ''
+  sarif-file:
+    description: 'If set, also write weak-crypto findings as SARIF to this path (for upload to code scanning).'
+    required: false
+    default: ''
+
+outputs:
+  files:
+    description: 'Number of files checked.'
+    value: ${{ steps.scan.outputs.files }}
+  weak:
+    description: 'Number of weak-cryptography findings.'
+    value: ${{ steps.scan.outputs.weak }}
+  failing:
+    description: 'Number of findings at or above fail-on.'
+    value: ${{ steps.scan.outputs.failing }}
+  quantum-vulnerable:
+    description: 'Number of quantum-vulnerable algorithm uses and certificates.'
+    value: ${{ steps.scan.outputs.quantum-vulnerable }}
+  post-quantum:
+    description: 'Number of post-quantum algorithm uses and certificates.'
+    value: ${{ steps.scan.outputs.post-quantum }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Scan for weak and quantum-vulnerable cryptography
+      id: scan
+      shell: bash
+      env:
+        CL_FAIL_ON: ${{ inputs.fail-on }}
+        CL_CBOM: ${{ inputs.cbom-file }}
+        CL_SARIF: ${{ inputs.sarif-file }}
+      run: |
+        set -euo pipefail
+        args=(--github --fail-on "$CL_FAIL_ON")
+        if [ -n "$CL_CBOM" ]; then args+=(--cbom "$CL_CBOM"); fi
+        if [ -n "$CL_SARIF" ]; then args+=(--sarif "$CL_SARIF"); fi
+        python3 "$GITHUB_ACTION_PATH/crypto_scan.py" "${args[@]}"
