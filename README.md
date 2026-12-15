@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Tech-Blend-Consulting/corelink-crypto-scan@v1.0.0
+      - uses: Tech-Blend-Consulting/corelink-crypto-scan@v1.0.1
         with:
           cbom-file: crypto-cbom.json
       - uses: actions/upload-artifact@v4
@@ -67,7 +67,7 @@ Outputs: `files`, `weak`, `failing`, `quantum-vulnerable`, `post-quantum`.
 ```yaml
 repos:
   - repo: https://github.com/Tech-Blend-Consulting/corelink-crypto-scan
-    rev: v1.0.0
+    rev: v1.0.1
     hooks:
       - id: corelink-crypto-scan
 ```
